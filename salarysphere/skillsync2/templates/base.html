@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SalarySphere – {% block title %}Career Intelligence{% endblock %}</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&family=DM+Serif+Display:ital@0;1&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/static/css/main.css">
+<link rel="icon" type="image/svg+xml" href="/static/images/favicon.svg">
+<link rel="icon" type="image/png" sizes="32x32" href="/static/images/favicon-32.png">
+<link rel="icon" type="image/png" sizes="16x16" href="/static/images/favicon-16.png">
+<link rel="shortcut icon" href="/static/images/favicon.ico">
+<link rel="apple-touch-icon" sizes="180x180" href="/static/images/apple-touch-icon.png">
+<meta name="theme-color" content="#7C3AED">
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+</head>
+<body>
+
+<!-- ── NAVBAR ─────────────────────────────────────────────────────────── -->
+<nav class="nav" id="navbar">
+  <a href="/" class="nav-brand">
+    <span class="brand-hex">⬡</span>
+    <span>Salary<strong>Sphere</strong></span>
+  </a>
+  <ul class="nav-links" id="navLinks">
+    <li><a href="/"         class="nav-link" data-page="home">Home</a></li>
+    <li><a href="/predict"  class="nav-link" data-page="predict">Salary Predictor</a></li>
+    <li><a href="/analytics"class="nav-link" data-page="analytics">Analytics</a></li>
+    <li><a href="/career"   class="nav-link" data-page="career">Career Insights</a></li>
+    <li><a href="/chatbot"  class="nav-link" data-page="chatbot">AI Assistant</a></li>
+  </ul>
+  <div class="nav-right">
+    <button class="theme-toggle" id="themeToggle" title="Toggle theme">
+      <span class="theme-icon">☀</span>
+    </button>
+    <button class="nav-hamburger" id="hamburger">
+      <span></span><span></span><span></span>
+    </button>
+  </div>
+</nav>
+
+<div class="mobile-menu" id="mobileMenu">
+  <a href="/">Home</a>
+  <a href="/predict">Salary Predictor</a>
+  <a href="/analytics">Analytics</a>
+  <a href="/career">Career Insights</a>
+  <a href="/chatbot">AI Assistant</a>
+</div>
+
+{% block content %}{% endblock %}
+
+<!-- ── FOOTER ──────────────────────────────────────────────────────────── -->
+<footer class="footer">
+  <div class="footer-inner">
+    <div class="footer-col brand-col">
+      <div class="footer-brand">
+        <span class="brand-hex">⬡</span>
+        <span>Salary<strong>Sphere</strong></span>
+      </div>
+      <p>Enterprise-grade AI career & compensation intelligence. 300+ roles · 50+ countries · Local currencies.</p>
+      <div class="footer-badges">
+        <span class="fbadge">Python</span>
+        <span class="fbadge">Flask</span>
+        <span class="fbadge">Scikit-learn</span>
+        <span class="fbadge">R²=0.795</span>
+      </div>
+    </div>
+    <div class="footer-col">
+      <strong>Platform</strong>
+      <a href="/predict">Salary Predictor</a>
+      <a href="/analytics">Analytics Dashboard</a>
+      <a href="/career">Career Insights</a>
+      <a href="/chatbot">AI Assistant</a>
+    </div>
+    <div class="footer-col">
+      <strong>Features</strong>
+      <span>Resume Analyzer</span>
+      <span>Skill Gap Analysis</span>
+      <span>Career Roadmap</span>
+      <span>PDF Reports</span>
+    </div>
+    <div class="footer-col">
+      <strong>Coverage</strong>
+      <span>300+ Job Roles</span>
+      <span>50+ Countries</span>
+      <span>40+ Currencies</span>
+      <span>8,000+ Data Points</span>
+    </div>
+  </div>
+  <div class="footer-bottom">
+    <span>© 2025 SalarySphere · Built with Python, Flask, Gradient Boosting · 8,000 records · R²=0.795</span>
+  </div>
+</footer>
+
+<script src="/static/js/main.js"></script>
+{% block scripts %}{% endblock %}
+</body>
+</html>

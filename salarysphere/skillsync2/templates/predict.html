@@ -1,0 +1,730 @@
+{% extends "base.html" %}
+{% block title %}Salary Predictor{% endblock %}
+{% block content %}
+<div class="page-top">
+<div class="page-header">
+  <div class="eyebrow">AI Salary Engine · Gradient Boosting · R²=0.795</div>
+  <h1>Salary Predictor</h1>
+  <p>300+ roles · Global locations · Local currencies · Resume upload · Explainable AI</p>
+</div>
+
+<div class="predict-layout">
+
+<!-- ══ LEFT SIDEBAR FORM ══════════════════════════════════════════════ -->
+<div class="predict-sidebar">
+  <div class="card" style="padding:1.75rem">
+
+    <!-- Your Info (used in the PDF report) -->
+    <div class="form-section-label">
+      <span class="step-badge">•</span> Your Details <span class="form-hint-inline">(shown on your downloaded report)</span>
+    </div>
+    <div class="form-row">
+      <div class="form-group">
+        <label class="form-label">Full Name</label>
+        <input type="text" id="userName" class="form-control" placeholder="e.g. Alex Johnson">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Current Title <span class="form-hint">(optional)</span></label>
+        <input type="text" id="userTitle" class="form-control" placeholder="e.g. Junior Data Analyst">
+      </div>
+    </div>
+
+    <div class="form-section-divider"></div>
+
+    <!-- Resume Upload -->
+    <div class="form-section-label">
+      <span class="step-badge">1</span> Resume <span class="form-hint-inline">(optional — auto-fills the form below)</span>
+    </div>
+    <div class="form-group">
+      <div class="upload-zone" id="uploadZone">
+        <input type="file" id="resumeFile" accept=".pdf,.doc,.docx,.jpg,.jpeg,.png" onchange="handleResumeUpload(this)">
+        <div class="upload-icon">📄</div>
+        <div class="upload-title">Drop your resume here</div>
+        <div class="upload-hint">PDF, DOC, DOCX, JPG, PNG · Max 16MB</div>
+      </div>
+      <div id="resumePreview" class="hidden mt-1"></div>
+      <div id="resumeScorePanel" class="hidden mt-1"></div>
+      <div id="skillConfirmPanel" class="hidden mt-1"></div>
+    </div>
+
+    <div class="form-section-divider"></div>
+
+    <!-- Job Role -->
+    <div class="form-section-label">
+      <span class="step-badge">2</span> Role &amp; Location
+    </div>
+    <div class="form-group">
+      <label class="form-label">Job Role <span class="form-hint">(300+ roles)</span></label>
+      <select id="roleSearch" class="form-control" onchange="onRoleChange(this.value)">
+        <option value="">— Select Role —</option>
+        {% for domain, roles in job_roles.items() %}
+        <optgroup label="{{ domain }}">
+          {% for r in roles %}<option value="{{ r }}">{{ r }}</option>{% endfor %}
+        </optgroup>
+        {% endfor %}
+      </select>
+    </div>
+
+    <!-- Location Cascade -->
+    <div class="form-group">
+      <label class="form-label">Location</label>
+      <div style="display:flex;flex-direction:column;gap:.5rem">
+        <select id="selContinent" class="form-control" onchange="loadCountries()">
+          <option value="">— Continent —</option>
+        </select>
+        <select id="selCountry" class="form-control" onchange="loadStates()" disabled>
+          <option value="">— Country —</option>
+        </select>
+        <select id="selState" class="form-control" onchange="loadCities()" disabled>
+          <option value="">— State / Province —</option>
+        </select>
+        <select id="selCity" class="form-control" disabled>
+          <option value="">— City —</option>
+        </select>
+      </div>
+      <div id="currencyBadge" class="hidden mt-1" style="font-size:.8rem;color:var(--brand-light);"></div>
+    </div>
+
+    <div class="form-section-divider"></div>
+
+    <!-- Education & Industry -->
+    <div class="form-section-label">
+      <span class="step-badge">3</span> Background
+    </div>
+    <div class="form-row">
+      <div class="form-group">
+        <label class="form-label">Education</label>
+        <select id="education" class="form-control">
+          {% for e in educations %}<option value="{{ e }}">{{ e }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Industry</label>
+        <select id="industry" class="form-control">
+          {% for i in industries %}<option value="{{ i }}">{{ i }}</option>{% endfor %}
+        </select>
+      </div>
+    </div>
+
+    <!-- Company Size -->
+    <div class="form-group">
+      <label class="form-label">Company Size</label>
+      <select id="companySize" class="form-control">
+        {% for s in company_sizes %}<option value="{{ s }}">{{ s }}</option>{% endfor %}
+      </select>
+    </div>
+
+    <!-- Experience -->
+    <div class="form-group">
+      <label class="form-label">Experience: <strong id="expDisplay">3 years</strong></label>
+      <input type="range" id="experience" class="form-control" min="0" max="30" step="0.5" value="3"
+        oninput="updateExpDisplay(this.value)">
+      <div class="range-hints"><span>Fresher</span><span>30+ yrs</span></div>
+    </div>
+
+    <!-- Certifications -->
+    <div class="form-group">
+      <label class="form-label">Certifications: <strong id="certDisplay">0</strong></label>
+      <input type="range" id="numCerts" class="form-control" min="0" max="10" step="1" value="0"
+        oninput="document.getElementById('certDisplay').textContent=this.value">
+    </div>
+
+    <div class="form-section-divider"></div>
+
+    <!-- Skills -->
+    <div class="form-section-label">
+      <span class="step-badge">4</span> Skills &amp; Certifications
+    </div>
+    <div class="form-group">
+      <label class="form-label">Skills <span class="form-hint" id="skillCountLabel">(0 selected)</span></label>
+      <div class="skills-box" id="skillsBox">
+        <span style="color:var(--text-dim);font-size:.82rem">Select a job role to load relevant skills</span>
+      </div>
+      <div class="skill-add-row">
+        <input type="text" id="customSkillInput" class="form-control" placeholder="Add custom skill…" onkeydown="if(event.key==='Enter')addCustomSkill()">
+        <button class="btn btn-ghost btn-sm" onclick="addCustomSkill()">Add</button>
+      </div>
+      <div id="customSkillTags" class="tag-list mt-1"></div>
+    </div>
+
+    <!-- Predict Button -->
+    <div id="formAlert" class="hidden mb-2"></div>
+    <button class="btn btn-primary btn-full btn-lg" id="predictBtn" onclick="runPrediction()">
+      <span id="btnText">Predict My Salary →</span>
+      <span id="btnSpinner" class="spinner hidden"></span>
+    </button>
+  </div>
+</div>
+
+<!-- ══ RIGHT RESULTS PANEL ════════════════════════════════════════════ -->
+<div class="predict-main" id="resultsArea">
+
+  <!-- Placeholder -->
+  <div id="placeholder" style="display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:400px;color:var(--text-dim);text-align:center;gap:.75rem">
+    <div style="font-size:3.5rem;opacity:.3">◈</div>
+    <p style="max-width:300px">Complete the form and click <strong>Predict My Salary</strong> to see your compensation analysis</p>
+  </div>
+
+  <!-- Results (hidden until prediction) -->
+  <div id="results" class="hidden anim-up">
+
+    <!-- Alert -->
+    <div id="resultAlert" class="hidden mb-2"></div>
+
+    <!-- Main salary card -->
+    <div class="salary-result-card">
+      <div class="result-lbl">Predicted Annual Salary</div>
+      <div class="result-amount" id="rSalary">–</div>
+      <div class="result-range" id="rRange">–</div>
+      <span class="result-tier" id="rTier">–</span>
+      <div style="margin-top:.75rem;font-size:.82rem;color:var(--text-muted)" id="rPercentile"></div>
+    </div>
+
+    <!-- Benchmarks -->
+    <div class="card mb-2 section-card">
+      <div class="section-card-header">
+        <span class="section-icon">📊</span>
+        <h4 class="section-card-title">Market Benchmarking</h4>
+      </div>
+      <p class="section-card-sub">How your predicted salary compares to others with the same role, in the same country</p>
+      <div class="bench-grid mb-2">
+        <div class="bench-item bench-item-highlight">
+          <div class="bi-label">Your Predicted Salary</div>
+          <div class="bi-val text-brand" id="bYours">–</div>
+        </div>
+        <div class="bench-item">
+          <div class="bi-label">Average for this Role</div>
+          <div class="bi-val" id="bRole">–</div>
+          <div class="bi-vs" id="bRoleVs"></div>
+        </div>
+        <div class="bench-item">
+          <div class="bi-label">Average in this Country</div>
+          <div class="bi-val" id="bMarket">–</div>
+          <div class="bi-vs" id="bMarketVs"></div>
+        </div>
+        <div class="bench-item">
+          <div class="bi-label">Currency</div>
+          <div class="bi-val" id="bCurrency">–</div>
+        </div>
+      </div>
+      <canvas id="benchChart" height="70"></canvas>
+    </div>
+
+    <!-- XAI -->
+    <div class="card mb-2 section-card">
+      <div class="section-card-header">
+        <span class="section-icon">🧠</span>
+        <h4 class="section-card-title">Why This Salary?</h4>
+        <span class="tag tag-blue" style="font-size:.68rem">Explainable AI</span>
+      </div>
+      <p class="section-card-sub">The factors that influenced your prediction the most, ranked by importance</p>
+      <div id="xaiContribs"></div>
+    </div>
+
+    <!-- Forecast -->
+    <div class="card mb-2 section-card">
+      <div class="section-card-header">
+        <span class="section-icon">📈</span>
+        <h4 class="section-card-title">Salary Growth Forecast</h4>
+      </div>
+      <p class="section-card-sub">Projected salary growth over the next 10 years based on industry trends</p>
+      <canvas id="forecastChart" height="110"></canvas>
+    </div>
+
+    <!-- Download PDF -->
+    <button class="btn btn-success btn-full" id="downloadBtn" onclick="downloadPDF()">
+      ⬇ Download Salary Report PDF
+    </button>
+  </div>
+</div>
+
+</div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+let currentPrediction = null;
+
+function updateExpDisplay(val) {
+  const num = parseFloat(val);
+  const display = document.getElementById("expDisplay");
+  if (num === 0) {
+    display.textContent = "Fresher (0 yrs)";
+  } else if (num === 0.5) {
+    display.textContent = "6 months";
+  } else {
+    display.textContent = `${num} year${num !== 1 ? 's' : ''}`;
+  }
+}
+let benchChartInst = null;
+let forecastChartInst = null;
+let customSkills = [];
+let resumeParsed = null;
+
+// ── Location cascade ─────────────────────────────────────────────────────
+async function initContinents() {
+  const res = await fetch("/api/location/continents");
+  const data = await res.json();
+  const sel = document.getElementById("selContinent");
+  data.forEach(c => sel.add(new Option(c, c)));
+}
+initContinents();
+
+async function loadCountries() {
+  const cont = document.getElementById("selContinent").value;
+  const sel = document.getElementById("selCountry");
+  sel.innerHTML = '<option value="">— Country —</option>';
+  sel.disabled = true;
+  document.getElementById("selState").innerHTML = '<option value="">— State / Province —</option>';
+  document.getElementById("selState").disabled = true;
+  document.getElementById("selCity").innerHTML = '<option value="">— City —</option>';
+  document.getElementById("selCity").disabled = true;
+  document.getElementById("currencyBadge").classList.add("hidden");
+  if (!cont) return;
+  const res = await fetch(`/api/location/countries/${encodeURIComponent(cont)}`);
+  const data = await res.json();
+  data.forEach(c => sel.add(new Option(c, c)));
+  sel.disabled = false;
+}
+
+async function loadStates() {
+  const cont = document.getElementById("selContinent").value;
+  const country = document.getElementById("selCountry").value;
+  const sel = document.getElementById("selState");
+  sel.innerHTML = '<option value="">— State / Province —</option>';
+  sel.disabled = true;
+  document.getElementById("selCity").innerHTML = '<option value="">— City —</option>';
+  document.getElementById("selCity").disabled = true;
+  if (!country) return;
+  // Show currency
+  const cr = await fetch(`/api/location/currency/${encodeURIComponent(country)}`);
+  const curr = await cr.json();
+  const badge = document.getElementById("currencyBadge");
+  badge.textContent = `Currency: ${curr.symbol} ${curr.code} — ${curr.name}`;
+  badge.classList.remove("hidden");
+
+  const res = await fetch(`/api/location/states/${encodeURIComponent(cont)}/${encodeURIComponent(country)}`);
+  const data = await res.json();
+  data.forEach(s => sel.add(new Option(s, s)));
+  sel.disabled = false;
+}
+
+async function loadCities() {
+  const cont = document.getElementById("selContinent").value;
+  const country = document.getElementById("selCountry").value;
+  const state = document.getElementById("selState").value;
+  const sel = document.getElementById("selCity");
+  sel.innerHTML = '<option value="">— City —</option>';
+  sel.disabled = true;
+  if (!state) return;
+  const res = await fetch(`/api/location/cities/${encodeURIComponent(cont)}/${encodeURIComponent(country)}/${encodeURIComponent(state)}`);
+  const data = await res.json();
+  data.forEach(c => sel.add(new Option(c, c)));
+  sel.disabled = false;
+}
+
+// ── Role change → load skills ─────────────────────────────────────────────
+async function onRoleChange(role) {
+  if (!role) return;
+  const res = await fetch(`/api/role/skills/${encodeURIComponent(role)}`);
+  const data = await res.json();
+  renderSkillChips(data.skills);
+}
+
+function renderSkillChips(skills) {
+  const box = document.getElementById("skillsBox");
+  box.innerHTML = skills.map(s => `
+    <label class="skill-chip">
+      <input type="checkbox" name="skill" value="${s}" onchange="updateSkillCount()">
+      <span>${s}</span>
+    </label>`).join("");
+  updateSkillCount();
+}
+
+function updateSkillCount() {
+  const count = getSelectedSkills().length;
+  document.getElementById("skillCountLabel").textContent = `(${count} selected)`;
+}
+
+function getSelectedSkills() {
+  const checked = [...document.querySelectorAll('input[name=skill]:checked')].map(e => e.value);
+  return [...checked, ...customSkills];
+}
+
+function addCustomSkill() {
+  const inp = document.getElementById("customSkillInput");
+  const val = inp.value.trim();
+  if (!val || customSkills.includes(val)) { inp.value=""; return; }
+  customSkills.push(val);
+  inp.value = "";
+  renderCustomTags();
+  updateSkillCount();
+}
+
+function removeCustomSkill(skill) {
+  customSkills = customSkills.filter(s => s !== skill);
+  renderCustomTags();
+  updateSkillCount();
+}
+
+function renderCustomTags() {
+  document.getElementById("customSkillTags").innerHTML = customSkills.map(s =>
+    `<span class="tag tag-purple" style="cursor:pointer" onclick="removeCustomSkill('${s}')">${s} ✕</span>`
+  ).join("");
+}
+
+// ── Resume Upload ─────────────────────────────────────────────────────────
+const uploadZone = document.getElementById("uploadZone");
+uploadZone.addEventListener("dragover", e => { e.preventDefault(); uploadZone.classList.add("dragging"); });
+uploadZone.addEventListener("dragleave", () => uploadZone.classList.remove("dragging"));
+uploadZone.addEventListener("drop", e => {
+  e.preventDefault(); uploadZone.classList.remove("dragging");
+  const file = e.dataTransfer.files[0];
+  if (file) processResume(file);
+});
+
+async function handleResumeUpload(input) {
+  if (input.files[0]) processResume(input.files[0]);
+}
+
+async function processResume(file) {
+  const preview = document.getElementById("resumePreview");
+  preview.innerHTML = `<div class="resume-preview"><div class="resume-icon">📄</div><div class="resume-info"><div class="resume-name">${file.name}</div><div class="resume-size">Parsing…</div></div><div class="spinner"></div></div>`;
+  preview.classList.remove("hidden");
+
+  const fd = new FormData();
+  fd.append("resume", file);
+  try {
+    const res = await fetch("/api/resume/upload", { method: "POST", body: fd });
+    const data = await res.json();
+    if (!data.success) { preview.innerHTML=`<div class="alert alert-error">✕ ${data.error}</div>`; return; }
+
+    const p = data.parsed;
+    resumeParsed = p;
+    preview.innerHTML = `
+      <div class="resume-preview">
+        <div class="resume-icon">✅</div>
+        <div class="resume-info">
+          <div class="resume-name">${file.name}</div>
+          <div class="resume-size">${p.skills.length} skills · ${p.education} · ${p.experience}yr exp</div>
+        </div>
+        <button class="btn btn-ghost btn-sm" onclick="clearResume()">Remove</button>
+      </div>`;
+
+    // Show score panel
+    document.getElementById("resumeScorePanel").classList.remove("hidden");
+    document.getElementById("resumeScorePanel").innerHTML = `
+      <div class="card" style="margin-top:.5rem">
+        <div class="flex items-center justify-between mb-2">
+          <span class="form-label" style="margin:0">Resume Score</span>
+          <span class="text-brand font-bold">${p.overall_score}/100</span>
+        </div>
+        <div class="progress-wrap"><div class="progress-bar ${p.overall_score>=70?'green':p.overall_score>=50?'yellow':'red'}" style="width:${p.overall_score}%"></div></div>
+        <div class="flex mt-1" style="gap:.5rem;flex-wrap:wrap;margin-top:.75rem">
+          ${['ATS','Skills','Experience','Education'].map((l,i)=>`<span class="tag tag-purple" style="font-size:.72rem">${l}: ${[p.ats_score,p.skill_score,p.experience_score,p.education_score][i]}</span>`).join("")}
+        </div>
+        <div style="margin-top:.75rem;font-size:.8rem;color:var(--text-muted)">Suggested Role: <strong class="text-brand">${p.suggested_role}</strong></div>
+      </div>`;
+
+    // Auto-fill form
+    if (p.suggested_role) {
+      const roleSelect = document.getElementById("roleSearch");
+      for (let opt of roleSelect.options) {
+        if (opt.value === p.suggested_role) { roleSelect.value = p.suggested_role; break; }
+      }
+      await onRoleChange(p.suggested_role);
+    }
+    if (p.candidate_name) {
+      const nameInput = document.getElementById("userName");
+      if (!nameInput.value.trim()) nameInput.value = p.candidate_name;
+    }
+    if (p.education) {
+      const eduSel = document.getElementById("education");
+      for (let opt of eduSel.options) { if (opt.value === p.education) { eduSel.value = p.education; break; } }
+    }
+    if (p.experience) document.getElementById("experience").value = Math.min(p.experience, 30);
+    document.getElementById("expDisplay").textContent = Math.min(p.experience,30);
+    document.getElementById("numCerts").value = Math.min(p.certifications?.length||0, 10);
+    document.getElementById("certDisplay").textContent = p.certifications?.length||0;
+
+    // ── Explicit skill confirmation step ────────────────────────────────
+    // Instead of silently pre-checking boxes, show the user exactly what
+    // we found on their resume and ask them to confirm or add more.
+    extractedSkills = [...p.skills];
+    renderSkillConfirmPanel();
+
+  } catch(e) {
+    preview.innerHTML = `<div class="alert alert-error">✕ Upload failed: ${e.message}</div>`;
+  }
+}
+
+let extractedSkills = [];
+
+function renderSkillConfirmPanel() {
+  const panel = document.getElementById("skillConfirmPanel");
+  panel.classList.remove("hidden");
+  panel.innerHTML = `
+    <div class="card" style="margin-top:.5rem;border:1px solid var(--border-brand)">
+      <div class="form-label" style="margin-bottom:.6rem">
+        ✓ We found these skills on your resume — review &amp; confirm
+      </div>
+      <div id="extractedSkillTags" class="tag-list mb-2"></div>
+      <div class="form-label" style="margin-top:.85rem;margin-bottom:.4rem">
+        Do you have any other specific skills not listed above?
+      </div>
+      <div class="skill-add-row">
+        <input type="text" id="extraSkillInput" class="form-control" placeholder="e.g. Apache Airflow, Figma, Negotiation…"
+          onkeydown="if(event.key==='Enter'){event.preventDefault();addExtraSkill();}">
+        <button class="btn btn-ghost btn-sm" onclick="addExtraSkill()">Add</button>
+      </div>
+      <button class="btn btn-primary btn-sm mt-2" onclick="confirmExtractedSkills()">
+        Confirm Skills &amp; Continue →
+      </button>
+    </div>`;
+  renderExtractedTags();
+}
+
+function renderExtractedTags() {
+  document.getElementById("extractedSkillTags").innerHTML = extractedSkills.map(s =>
+    `<span class="tag tag-purple" style="cursor:pointer" onclick="removeExtractedSkill('${s.replace(/'/g,"\\'")}')" title="Click to remove">${s} ✕</span>`
+  ).join("") || `<span class="text-muted" style="font-size:.82rem">No skills detected — add some below.</span>`;
+}
+
+function removeExtractedSkill(skill) {
+  extractedSkills = extractedSkills.filter(s => s !== skill);
+  renderExtractedTags();
+}
+
+function addExtraSkill() {
+  const inp = document.getElementById("extraSkillInput");
+  const val = inp.value.trim();
+  if (!val || extractedSkills.includes(val)) { inp.value = ""; return; }
+  extractedSkills.push(val);
+  inp.value = "";
+  renderExtractedTags();
+}
+
+function confirmExtractedSkills() {
+  // Apply confirmed + any additional skills onto the main skill checklist
+  setTimeout(() => {
+    document.querySelectorAll('input[name=skill]').forEach(cb => {
+      if (extractedSkills.includes(cb.value)) cb.checked = true;
+    });
+    // Any confirmed skill not in the role's standard list goes into custom skills
+    const standardValues = [...document.querySelectorAll('input[name=skill]')].map(cb => cb.value);
+    extractedSkills.forEach(s => {
+      if (!standardValues.includes(s) && !customSkills.includes(s)) {
+        customSkills.push(s);
+      }
+    });
+    renderCustomTags();
+    updateSkillCount();
+  }, 50);
+
+  const panel = document.getElementById("skillConfirmPanel");
+  panel.innerHTML = `<div class="alert alert-success" style="margin-top:.5rem">✓ Skills confirmed — ${extractedSkills.length} skill(s) applied below.</div>`;
+  setTimeout(() => panel.classList.add("hidden"), 3500);
+}
+
+function clearResume() {
+  resumeParsed = null;
+  document.getElementById("resumePreview").classList.add("hidden");
+  document.getElementById("resumeScorePanel").classList.add("hidden");
+  document.getElementById("resumeFile").value = "";
+}
+
+// ── Prediction ────────────────────────────────────────────────────────────
+async function runPrediction() {
+  const role    = document.getElementById("roleSearch").value;
+  const country = document.getElementById("selCountry").value;
+
+  const alertEl = document.getElementById("formAlert");
+  if (!role) { showAlert(alertEl, "warning", "Please select a job role."); return; }
+  if (!country) { showAlert(alertEl, "warning", "Please select a country."); return; }
+  alertEl.classList.add("hidden");
+
+  const btn     = document.getElementById("predictBtn");
+  const btnText = document.getElementById("btnText");
+  const spinner = document.getElementById("btnSpinner");
+  btn.disabled = true;
+  btnText.textContent = "Analysing…";
+  spinner.classList.remove("hidden");
+
+  const payload = {
+    role,
+    country,
+    education:    document.getElementById("education").value,
+    industry:     document.getElementById("industry").value,
+    company_size: document.getElementById("companySize").value,
+    experience:   parseFloat(document.getElementById("experience").value),
+    skills:       getSelectedSkills(),
+    num_certs:    parseInt(document.getElementById("numCerts").value),
+    resume_score: resumeParsed ? resumeParsed.overall_score : 60,
+    user_name:    document.getElementById("userName").value.trim(),
+    user_title:   document.getElementById("userTitle").value.trim(),
+  };
+
+  try {
+    const res = await fetch("/api/predict", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+    const data = await res.json();
+    if (!data.success) throw new Error(data.error || "Prediction failed");
+    currentPrediction = { ...data, ...payload };
+    renderResults(data);
+  } catch(e) {
+    showAlert(document.getElementById("formAlert"), "error", `Error: ${e.message}`);
+  } finally {
+    btn.disabled = false;
+    btnText.textContent = "Predict My Salary →";
+    spinner.classList.add("hidden");
+  }
+}
+
+function renderResults(d) {
+  document.getElementById("placeholder").style.display = "none";
+  const results = document.getElementById("results");
+  results.classList.remove("hidden");
+
+  // Alert
+  const ra = document.getElementById("resultAlert");
+  if (d.alert) {
+    showAlert(ra, d.alert.type === "success" ? "success" : "warning", d.alert.msg);
+  } else { ra.classList.add("hidden"); }
+
+  // Salary
+  document.getElementById("rSalary").textContent    = d.salary_formatted;
+  document.getElementById("rRange").textContent     = `Range: ${d.range_low_formatted} – ${d.range_high_formatted}`;
+  document.getElementById("rTier").textContent      = d.tier;
+  document.getElementById("rPercentile").textContent = `Top ${100-d.percentile}% of ${d.domain} professionals`;
+
+  // Benchmarks
+  document.getElementById("bYours").textContent   = d.salary_formatted;
+  document.getElementById("bRole").textContent    = d.role_avg_formatted;
+  document.getElementById("bMarket").textContent  = d.market_avg_formatted;
+  document.getElementById("bCurrency").textContent = `${d.currency.symbol} ${d.currency.code}`;
+
+  const rvs = document.getElementById("bRoleVs");
+  rvs.textContent = `${d.vs_role>=0?"+":""}${d.vs_role}% vs role avg`;
+  rvs.className = "bi-vs " + (d.vs_role >= 0 ? "pos" : "neg");
+  const mvs = document.getElementById("bMarketVs");
+  mvs.textContent = `${d.vs_market>=0?"+":""}${d.vs_market}% vs market`;
+  mvs.className = "bi-vs " + (d.vs_market >= 0 ? "pos" : "neg");
+
+  // Bench chart
+  if (benchChartInst) benchChartInst.destroy();
+  benchChartInst = new Chart(document.getElementById("benchChart"), {
+    type: "bar",
+    data: {
+      labels: ["Your Salary","Role Avg","Market Avg"],
+      datasets: [{
+        data: [d.salary_usd, d.role_avg_usd, d.market_avg_usd],
+        backgroundColor: ["#7C3AED","#A78BFA","#C4B5FD"],
+        borderRadius: 6,
+      }]
+    },
+    options: {
+      plugins: { legend: { display: false } },
+      scales: { y: { ticks: { callback: v => "$"+Math.round(v/1000)+"k" } } }
+    }
+  });
+
+  // XAI
+  const xaiDiv = document.getElementById("xaiContribs");
+  xaiDiv.innerHTML = d.contributions.map(c => `
+    <div class="contrib-row">
+      <span class="contrib-name">${c.feature}</span>
+      <div class="contrib-bar-w"><div class="contrib-fill" style="width:${Math.min(c.importance*3.5,100)}%"></div></div>
+      <span class="contrib-pct">${c.importance}%</span>
+    </div>`).join("");
+
+  // Forecast
+  if (forecastChartInst) forecastChartInst.destroy();
+  const fcLabels = ["Now", ...d.forecast.map(f => `+${f.year}yr`)];
+  const fcData   = [d.salary_usd, ...d.forecast.map(f => f.salary_usd)];
+  forecastChartInst = new Chart(document.getElementById("forecastChart"), {
+    type: "line",
+    data: {
+      labels: fcLabels,
+      datasets: [{
+        label: "Salary (USD)",
+        data: fcData,
+        borderColor: "#7C3AED",
+        backgroundColor: "rgba(124,58,237,0.08)",
+        fill: true, tension: 0.4, pointRadius: 5,
+      }]
+    },
+    options: {
+      plugins: { legend: { display: false } },
+      scales: { y: { ticks: { callback: v => "$"+Math.round(v/1000)+"k" } } }
+    }
+  });
+
+  results.scrollIntoView({ behavior: "smooth", block: "start" });
+}
+
+// ── PDF Download ──────────────────────────────────────────────────────────
+async function downloadPDF() {
+  if (!currentPrediction) {
+    alert("Please run a salary prediction first before downloading the report.");
+    return;
+  }
+  const btn = document.getElementById("downloadBtn");
+  const origText = btn.innerHTML;
+  btn.innerHTML = "⏳ Generating PDF Report…";
+  btn.disabled = true;
+  try {
+    const res = await fetch("/api/report/pdf", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        role:                 currentPrediction.role,
+        country:              currentPrediction.country,
+        education:            currentPrediction.education,
+        industry:             currentPrediction.industry,
+        company_size:         currentPrediction.company_size,
+        experience:           currentPrediction.experience,
+        skills:               currentPrediction.skills || [],
+        salary_formatted:     currentPrediction.salary_formatted,
+        salary_usd:           currentPrediction.salary_usd,
+        range_low:            currentPrediction.range_low_formatted,
+        range_high:           currentPrediction.range_high_formatted,
+        vs_market:            currentPrediction.vs_market,
+        vs_role:              currentPrediction.vs_role,
+        tier:                 currentPrediction.tier,
+        percentile:           currentPrediction.percentile,
+        resume_score:         currentPrediction.resume_score || 60,
+        forecast:             currentPrediction.forecast || [],
+        domain:               currentPrediction.domain || "",
+        contributions:        currentPrediction.contributions || [],
+        market_avg_formatted: currentPrediction.market_avg_formatted || "",
+        role_avg_formatted:   currentPrediction.role_avg_formatted || "",
+        user_name:            currentPrediction.user_name || "",
+        user_title:           currentPrediction.user_title || "",
+      })
+    });
+    if (!res.ok) {
+      const err = await res.json();
+      throw new Error(err.error || "PDF generation failed");
+    }
+    const blob = await res.blob();
+    const url  = URL.createObjectURL(blob);
+    const a    = document.createElement("a");
+    const role = currentPrediction.role.replace(/\s+/g,"_");
+    a.href = url;
+    a.download = `SalarySphere_Report_${role}.pdf`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  } catch(e) {
+    alert("PDF Error: " + e.message);
+  } finally {
+    btn.innerHTML = origText;
+    btn.disabled = false;
+  }
+}
+</script>
+{% endblock %}

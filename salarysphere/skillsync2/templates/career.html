@@ -1,0 +1,571 @@
+{% extends "base.html" %}
+{% block title %}Career Insights{% endblock %}
+{% block content %}
+<div class="page-top">
+<div class="page-header">
+  <div class="eyebrow">AI Career Advisor</div>
+  <h1>Career Insights</h1>
+  <p>Skill gap analysis · Career roadmap · Role recommendations · Interview prep · Certification guide</p>
+</div>
+
+<!-- Tab Nav -->
+<div style="padding:0 2rem" class="tab-section">
+  <div class="tab-nav">
+    <button class="tab-btn active" onclick="showTab('tab-skillgap',this)">Skill Gap</button>
+    <button class="tab-btn" onclick="showTab('tab-careerpath',this)">Career Path</button>
+    <button class="tab-btn" onclick="showTab('tab-rolerec',this)">Role Recommendations</button>
+    <button class="tab-btn" onclick="showTab('tab-advisor',this)">AI Career Advisor</button>
+  </div>
+
+<!-- ══ TAB: SKILL GAP ══════════════════════════════════════════════════ -->
+<div id="tab-skillgap" class="tab-content active" style="padding:2rem 0">
+  <div class="career-layout">
+    <div class="career-sidebar">
+      <div class="card">
+        <h3 style="font-weight:700;margin-bottom:1.25rem;font-size:1rem">Skill Gap Analysis</h3>
+
+        <!-- Optional resume upload to auto-extract current skills -->
+        <div class="form-group">
+          <label class="form-label">Upload Resume <span class="form-hint">(optional — auto-detects your skills)</span></label>
+          <div class="upload-zone upload-zone-compact" id="sgUploadZone">
+            <input type="file" id="sgResumeFile" accept=".pdf,.doc,.docx,.jpg,.jpeg,.png" onchange="handleSgResumeUpload(this)">
+            <div class="upload-icon" style="font-size:1.4rem">📄</div>
+            <div class="upload-title" style="font-size:.85rem">Drop resume or click to upload</div>
+          </div>
+          <div id="sgResumePreview" class="hidden mt-1"></div>
+          <div id="sgSkillConfirmPanel" class="hidden mt-1"></div>
+        </div>
+
+        <div class="form-section-divider"></div>
+
+        <div class="form-group">
+          <label class="form-label">Target Role</label>
+          <select id="sgRole" class="form-control">
+            <option value="">— Select Role —</option>
+            {% for domain, roles in job_roles.items() %}
+            <optgroup label="{{ domain }}">
+              {% for r in roles %}<option value="{{ r }}">{{ r }}</option>{% endfor %}
+            </optgroup>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Your Current Skills</label>
+          <div id="sgSkillsBox" class="skills-box">
+            <span style="color:var(--text-dim);font-size:.82rem">Select a role first</span>
+          </div>
+          <div class="skill-add-row">
+            <input type="text" id="sgCustomInput" class="form-control" placeholder="Add custom skill…" onkeydown="if(event.key==='Enter')addSgSkill()">
+            <button class="btn btn-ghost btn-sm" onclick="addSgSkill()">Add</button>
+          </div>
+          <div id="sgCustomSkillTags" class="tag-list mt-1"></div>
+        </div>
+        <button class="btn btn-primary btn-full" onclick="runSkillGap()">Analyse Skill Gap →</button>
+      </div>
+    </div>
+
+    <div id="sgResults" class="hidden anim-up" style="display:none">
+      <!-- Coverage -->
+      <div class="card mb-2">
+        <h4 style="font-size:.9rem;font-weight:700;margin-bottom:.75rem">Skill Coverage for <span id="sgRoleName" class="text-brand">–</span></h4>
+        <div class="coverage-wrap mb-1"><div class="coverage-fill" id="sgCovFill" style="width:0%"></div></div>
+        <div class="coverage-pct" id="sgCovPct">0%</div>
+      </div>
+
+      <!-- Missing + Matched -->
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:1rem;margin-bottom:1rem">
+        <div class="card">
+          <h4 style="font-size:.85rem;font-weight:700;color:#FCA5A5;margin-bottom:.75rem">⚠ Missing Skills</h4>
+          <div class="tag-list" id="sgMissing"></div>
+        </div>
+        <div class="card">
+          <h4 style="font-size:.85rem;font-weight:700;color:#6EE7B7;margin-bottom:.75rem">✓ You Have</h4>
+          <div class="tag-list" id="sgMatched"></div>
+        </div>
+      </div>
+
+      <!-- Boost -->
+      <div class="boost-card mb-2">
+        <div class="boost-icon">↑</div>
+        <div>
+          <div class="boost-lbl">Estimated Salary Boost if You Learn Missing Skills</div>
+          <div class="boost-val" id="sgBoost">–</div>
+        </div>
+      </div>
+
+      <!-- Bonus Skills -->
+      <div class="card mb-2">
+        <h4 style="font-size:.85rem;font-weight:700;margin-bottom:.75rem">⭐ Bonus High-Value Skills</h4>
+        <div class="tag-list" id="sgBonus"></div>
+      </div>
+
+      <!-- Certifications -->
+      <div class="card">
+        <h4 style="font-size:.85rem;font-weight:700;margin-bottom:.75rem">🏅 Recommended Certifications</h4>
+        <div class="cert-grid" id="sgCerts"></div>
+      </div>
+    </div>
+
+    <div id="sgPlaceholder" style="display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:320px;color:var(--text-dim);text-align:center;gap:.75rem">
+      <div style="font-size:3rem;opacity:.3">◎</div>
+      <p>Select your target role and skills to see the gap analysis</p>
+    </div>
+  </div>
+</div>
+
+<!-- ══ TAB: CAREER PATH ════════════════════════════════════════════════ -->
+<div id="tab-careerpath" class="tab-content" style="padding:2rem 0">
+  <div class="career-layout">
+    <div class="career-sidebar">
+      <div class="card">
+        <h3 style="font-weight:700;margin-bottom:1.25rem;font-size:1rem">Career Path Roadmap</h3>
+        <div class="form-group">
+          <label class="form-label">Current Role</label>
+          <select id="cpRole" class="form-control">
+            <option value="">— Select Role —</option>
+            {% for domain, roles in job_roles.items() %}
+            <optgroup label="{{ domain }}">
+              {% for r in roles %}<option value="{{ r }}">{{ r }}</option>{% endfor %}
+            </optgroup>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label">Country</label>
+            <select id="cpCountry" class="form-control">
+              <option value="United States">United States</option>
+              <option value="India">India</option>
+              <option value="United Kingdom">United Kingdom</option>
+              <option value="Germany">Germany</option>
+              <option value="UAE">UAE</option>
+              <option value="Singapore">Singapore</option>
+              <option value="Australia">Australia</option>
+              <option value="Canada">Canada</option>
+              <option value="Brazil">Brazil</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Education</label>
+            <select id="cpEdu" class="form-control">
+              <option>Bachelor's</option><option>Master's</option>
+              <option>PhD</option><option>Bootcamp/Self-Taught</option>
+            </select>
+          </div>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Experience: <strong id="cpExpVal">3</strong> yrs</label>
+          <input type="range" id="cpExp" class="form-control" min="0.5" max="25" step="0.5" value="3"
+            oninput="document.getElementById('cpExpVal').textContent=this.value">
+        </div>
+        <button class="btn btn-primary btn-full" onclick="runCareerPath()">Generate Roadmap →</button>
+      </div>
+    </div>
+
+    <div id="cpResults" class="hidden anim-up">
+      <div class="card">
+        <h4 style="font-size:.9rem;font-weight:700;margin-bottom:1.25rem">Your Career Progression</h4>
+        <div class="timeline" id="cpTimeline"></div>
+      </div>
+    </div>
+
+    <div id="cpPlaceholder" style="display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:320px;color:var(--text-dim);text-align:center;gap:.75rem">
+      <div style="font-size:3rem;opacity:.3">◇</div>
+      <p>Configure your profile to generate a career progression roadmap</p>
+    </div>
+  </div>
+</div>
+
+<!-- ══ TAB: ROLE RECOMMENDATIONS ══════════════════════════════════════ -->
+<div id="tab-rolerec" class="tab-content" style="padding:2rem 0">
+  <div class="career-layout">
+    <div class="career-sidebar">
+      <div class="card">
+        <h3 style="font-weight:700;margin-bottom:1.25rem;font-size:1rem">Role Recommendations</h3>
+        <div class="form-group">
+          <label class="form-label">Country (for salary display)</label>
+          <select id="rrCountry" class="form-control">
+            <option value="United States">United States</option><option value="India">India</option>
+            <option value="United Kingdom">United Kingdom</option><option value="Germany">Germany</option>
+            <option value="UAE">UAE</option><option value="Singapore">Singapore</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Your Skills</label>
+          <div class="skills-box" style="max-height:240px" id="rrSkillsBox">
+            {% set common_skills = ["Python","SQL","Machine Learning","JavaScript","React","Docker","AWS","Excel","Data Analysis","Communication","Leadership","Project Management","Figma","Java","Node.js","TensorFlow","Statistics","Git","REST APIs","Power BI"] %}
+            {% for s in common_skills %}
+            <label class="skill-chip"><input type="checkbox" name="rrSkill" value="{{ s }}"><span>{{ s }}</span></label>
+            {% endfor %}
+          </div>
+        </div>
+        <button class="btn btn-primary btn-full" onclick="runRoleRec()">Find Matching Roles →</button>
+      </div>
+    </div>
+
+    <div id="rrResults" class="hidden anim-up">
+      <div class="rec-grid stagger" id="recGrid"></div>
+    </div>
+
+    <div id="rrPlaceholder" style="display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:320px;color:var(--text-dim);text-align:center;gap:.75rem">
+      <div style="font-size:3rem;opacity:.3">◆</div>
+      <p>Select your skills to see matching roles</p>
+    </div>
+  </div>
+</div>
+
+<!-- ══ TAB: AI CAREER ADVISOR ══════════════════════════════════════════ -->
+<div id="tab-advisor" class="tab-content" style="padding:2rem 0">
+  <div class="career-layout">
+    <div class="career-sidebar">
+      <div class="card">
+        <h3 style="font-weight:700;margin-bottom:1.25rem;font-size:1rem">AI Career Advisor</h3>
+        <div class="form-group">
+          <label class="form-label">Target Role</label>
+          <select id="advRole" class="form-control">
+            <option value="">— Select Role —</option>
+            {% for domain, roles in job_roles.items() %}
+            <optgroup label="{{ domain }}">
+              {% for r in roles %}<option value="{{ r }}">{{ r }}</option>{% endfor %}
+            </optgroup>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Your Skills (comma-separated)</label>
+          <input type="text" id="advSkills" class="form-control" placeholder="Python, SQL, Machine Learning…">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Resume Score (if uploaded)</label>
+          <input type="number" id="advScore" class="form-control" value="65" min="0" max="100">
+        </div>
+        <button class="btn btn-primary btn-full" onclick="runAdvisor()">Get Career Advice →</button>
+      </div>
+    </div>
+
+    <div id="advResults" class="hidden anim-up">
+
+      <!-- 30/60/90 Day Roadmap -->
+      <div class="card mb-2">
+        <h4 style="font-size:.9rem;font-weight:700;margin-bottom:1rem">📅 30/60/90 Day Learning Roadmap</h4>
+        <div class="roadmap-grid" id="advRoadmap"></div>
+      </div>
+
+      <!-- Certifications -->
+      <div class="card mb-2">
+        <h4 style="font-size:.9rem;font-weight:700;margin-bottom:.75rem">🏅 Recommended Certifications</h4>
+        <div class="cert-grid" id="advCerts"></div>
+      </div>
+
+      <!-- Interview Prep -->
+      <div class="card mb-2">
+        <h4 style="font-size:.9rem;font-weight:700;margin-bottom:.75rem">🎯 Interview Preparation</h4>
+        <div id="advInterviewQ"></div>
+      </div>
+
+      <!-- Resume Tips -->
+      <div class="card">
+        <h4 style="font-size:.9rem;font-weight:700;margin-bottom:.75rem">📝 Resume Improvement Tips</h4>
+        <div id="advResumeTips"></div>
+      </div>
+    </div>
+
+    <div id="advPlaceholder" style="display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:320px;color:var(--text-dim);text-align:center;gap:.75rem">
+      <div style="font-size:3rem;opacity:.3">◐</div>
+      <p>Configure your profile to get personalised career advice</p>
+    </div>
+  </div>
+</div>
+
+</div><!-- end tab-section -->
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+// Skill gap role → load skills
+document.getElementById("sgRole").addEventListener("change", async function() {
+  if (!this.value) return;
+  const res = await fetch(`/api/role/skills/${encodeURIComponent(this.value)}`);
+  const data = await res.json();
+  const box = document.getElementById("sgSkillsBox");
+  box.innerHTML = data.skills.map(s=>`<label class="skill-chip"><input type="checkbox" name="sgSkill" value="${s}"><span>${s}</span></label>`).join("");
+  // Re-apply any previously extracted/confirmed skills that match this role's list
+  sgExtracted.forEach(s => {
+    document.querySelectorAll('input[name=sgSkill]').forEach(cb => {
+      if (cb.value === s) cb.checked = true;
+    });
+  });
+});
+
+let sgCustom = [];
+function addSgSkill() {
+  const inp = document.getElementById("sgCustomInput");
+  const v = inp.value.trim();
+  if (v && !sgCustom.includes(v)) { sgCustom.push(v); inp.value=""; renderSgCustomTags(); }
+}
+function removeSgCustomSkill(skill) {
+  sgCustom = sgCustom.filter(s => s !== skill);
+  renderSgCustomTags();
+}
+function renderSgCustomTags() {
+  document.getElementById("sgCustomSkillTags").innerHTML = sgCustom.map(s =>
+    `<span class="tag tag-purple" style="cursor:pointer" onclick="removeSgCustomSkill('${s.replace(/'/g,"\\'")}')" title="Click to remove">${s} ✕</span>`
+  ).join("");
+}
+
+// ── Resume Upload on Skill Gap tab ──────────────────────────────────────────
+let sgExtracted = [];
+
+const sgUploadZone = document.getElementById("sgUploadZone");
+sgUploadZone.addEventListener("dragover", e => { e.preventDefault(); sgUploadZone.classList.add("dragging"); });
+sgUploadZone.addEventListener("dragleave", () => sgUploadZone.classList.remove("dragging"));
+sgUploadZone.addEventListener("drop", e => {
+  e.preventDefault(); sgUploadZone.classList.remove("dragging");
+  const file = e.dataTransfer.files[0];
+  if (file) processSgResume(file);
+});
+
+function handleSgResumeUpload(input) {
+  if (input.files[0]) processSgResume(input.files[0]);
+}
+
+async function processSgResume(file) {
+  const preview = document.getElementById("sgResumePreview");
+  preview.innerHTML = `<div class="resume-preview"><div class="resume-icon">📄</div><div class="resume-info"><div class="resume-name">${file.name}</div><div class="resume-size">Parsing…</div></div><div class="spinner"></div></div>`;
+  preview.classList.remove("hidden");
+
+  const fd = new FormData();
+  fd.append("resume", file);
+  try {
+    const res = await fetch("/api/resume/upload", { method: "POST", body: fd });
+    const data = await res.json();
+    if (!data.success) { preview.innerHTML = `<div class="alert alert-error">✕ ${data.error}</div>`; return; }
+
+    const p = data.parsed;
+    preview.innerHTML = `
+      <div class="resume-preview">
+        <div class="resume-icon">✅</div>
+        <div class="resume-info">
+          <div class="resume-name">${file.name}</div>
+          <div class="resume-size">${p.skills.length} skills detected</div>
+        </div>
+        <button class="btn btn-ghost btn-sm" onclick="clearSgResume()">Remove</button>
+      </div>`;
+
+    // Auto-select target role if not already chosen
+    const roleSelect = document.getElementById("sgRole");
+    if (!roleSelect.value && p.suggested_role) {
+      for (let opt of roleSelect.options) {
+        if (opt.value === p.suggested_role) { roleSelect.value = p.suggested_role; break; }
+      }
+      roleSelect.dispatchEvent(new Event("change"));
+    }
+
+    sgExtracted = [...p.skills];
+    renderSgSkillConfirmPanel();
+  } catch(e) {
+    preview.innerHTML = `<div class="alert alert-error">✕ Upload failed: ${e.message}</div>`;
+  }
+}
+
+function renderSgSkillConfirmPanel() {
+  const panel = document.getElementById("sgSkillConfirmPanel");
+  panel.classList.remove("hidden");
+  panel.innerHTML = `
+    <div class="card" style="margin-top:.5rem;border:1px solid var(--border-brand)">
+      <div class="form-label" style="margin-bottom:.6rem">
+        ✓ Skills found on your resume — review &amp; confirm
+      </div>
+      <div id="sgExtractedTags" class="tag-list mb-2"></div>
+      <div class="form-label" style="margin-top:.85rem;margin-bottom:.4rem">
+        Any other specific skills you have?
+      </div>
+      <div class="skill-add-row">
+        <input type="text" id="sgExtraSkillInput" class="form-control" placeholder="e.g. Apache Airflow, Figma…"
+          onkeydown="if(event.key==='Enter'){event.preventDefault();addSgExtraSkill();}">
+        <button class="btn btn-ghost btn-sm" onclick="addSgExtraSkill()">Add</button>
+      </div>
+      <button class="btn btn-primary btn-sm mt-2" onclick="confirmSgExtractedSkills()">
+        Confirm Skills &amp; Continue →
+      </button>
+    </div>`;
+  renderSgExtractedTags();
+}
+
+function renderSgExtractedTags() {
+  document.getElementById("sgExtractedTags").innerHTML = sgExtracted.map(s =>
+    `<span class="tag tag-purple" style="cursor:pointer" onclick="removeSgExtractedSkill('${s.replace(/'/g,"\\'")}')" title="Click to remove">${s} ✕</span>`
+  ).join("") || `<span class="text-muted" style="font-size:.82rem">No skills detected — add some below.</span>`;
+}
+
+function removeSgExtractedSkill(skill) {
+  sgExtracted = sgExtracted.filter(s => s !== skill);
+  renderSgExtractedTags();
+}
+
+function addSgExtraSkill() {
+  const inp = document.getElementById("sgExtraSkillInput");
+  const val = inp.value.trim();
+  if (!val || sgExtracted.includes(val)) { inp.value = ""; return; }
+  sgExtracted.push(val);
+  inp.value = "";
+  renderSgExtractedTags();
+}
+
+function confirmSgExtractedSkills() {
+  const standardValues = [...document.querySelectorAll('input[name=sgSkill]')].map(cb => cb.value);
+  document.querySelectorAll('input[name=sgSkill]').forEach(cb => {
+    if (sgExtracted.includes(cb.value)) cb.checked = true;
+  });
+  sgExtracted.forEach(s => {
+    if (!standardValues.includes(s) && !sgCustom.includes(s)) {
+      sgCustom.push(s);
+    }
+  });
+  renderSgCustomTags();
+
+  const panel = document.getElementById("sgSkillConfirmPanel");
+  panel.innerHTML = `<div class="alert alert-success" style="margin-top:.5rem">✓ Skills confirmed — ${sgExtracted.length} skill(s) applied below.</div>`;
+  setTimeout(() => panel.classList.add("hidden"), 3500);
+}
+
+function clearSgResume() {
+  document.getElementById("sgResumePreview").classList.add("hidden");
+  document.getElementById("sgResumeFile").value = "";
+}
+
+async function runSkillGap() {
+  const role = document.getElementById("sgRole").value;
+  if (!role) { alert("Select a target role"); return; }
+  const checked = [...document.querySelectorAll('input[name=sgSkill]:checked')].map(e=>e.value);
+  const skills = [...checked, ...sgCustom];
+
+  const res = await fetch("/api/skillgap", { method:"POST", headers:{"Content-Type":"application/json"}, body: JSON.stringify({ target_role:role, current_skills:skills }) });
+  const d = await res.json();
+
+  document.getElementById("sgPlaceholder").style.display = "none";
+  document.getElementById("sgResults").style.display = "block";
+  document.getElementById("sgResults").classList.remove("hidden");
+
+  document.getElementById("sgRoleName").textContent = d.target_role;
+  document.getElementById("sgCovFill").style.width  = d.coverage + "%";
+  document.getElementById("sgCovPct").textContent   = d.coverage + "% coverage";
+
+  document.getElementById("sgMissing").innerHTML = d.missing.length
+    ? d.missing.map(s=>`<span class="tag tag-red">${s}</span>`).join("")
+    : `<span style="color:var(--text-dim);font-size:.82rem">None — fully qualified!</span>`;
+
+  document.getElementById("sgMatched").innerHTML = d.matched.length
+    ? d.matched.map(s=>`<span class="tag tag-green">${s}</span>`).join("")
+    : `<span style="color:var(--text-dim);font-size:.82rem">No matches yet</span>`;
+
+  document.getElementById("sgBoost").textContent = "$"+d.salary_boost.toLocaleString()+" / year";
+  document.getElementById("sgBonus").innerHTML   = d.bonus_skills.map(s=>`<span class="tag tag-purple">${s}</span>`).join("");
+  document.getElementById("sgCerts").innerHTML   = d.certifications.slice(0,4).map(c=>`
+    <div class="cert-card"><div class="cert-icon">🏅</div>
+    <div><div class="cert-name">${c.name}</div><div class="cert-provider">${c.provider}</div></div></div>`).join("");
+}
+
+async function runCareerPath() {
+  const role = document.getElementById("cpRole").value;
+  if (!role) { alert("Select a role"); return; }
+  const payload = {
+    role, country: document.getElementById("cpCountry").value,
+    education: document.getElementById("cpEdu").value,
+    industry: "Tech", company_size: "Mid (200-1000)",
+    experience: parseFloat(document.getElementById("cpExp").value),
+  };
+  const res = await fetch("/api/career_path", { method:"POST", headers:{"Content-Type":"application/json"}, body: JSON.stringify(payload) });
+  const d = await res.json();
+
+  document.getElementById("cpPlaceholder").style.display = "none";
+  document.getElementById("cpResults").classList.remove("hidden");
+
+  const tl = document.getElementById("cpTimeline");
+  tl.innerHTML = `
+    <div class="tl-item current">
+      <div class="tl-dot"></div>
+      <div class="tl-body">
+        <div class="tl-role">${d.current_role} <span class="tl-badge current">Now</span></div>
+        <div class="tl-salary">${d.current_salary_formatted}</div>
+      </div>
+    </div>` +
+  d.path.map(step=>`
+    <div class="tl-item">
+      <div class="tl-dot"></div>
+      <div class="tl-body">
+        <div class="tl-role">${step.role} <span class="tl-badge">+${step.years_from_now} yrs</span></div>
+        <div class="tl-salary">${step.salary_formatted}</div>
+        <div class="tl-skills">${step.skills_needed.map(s=>`<span class="tl-skill">${s}</span>`).join("")}</div>
+      </div>
+    </div>`).join("");
+}
+
+async function runRoleRec() {
+  const skills = [...document.querySelectorAll('input[name=rrSkill]:checked')].map(e=>e.value);
+  const country = document.getElementById("rrCountry").value;
+  const res = await fetch("/api/recommend_roles", { method:"POST", headers:{"Content-Type":"application/json"}, body: JSON.stringify({skills, country}) });
+  const d = await res.json();
+
+  document.getElementById("rrPlaceholder").style.display = "none";
+  const rr = document.getElementById("rrResults");
+  rr.classList.remove("hidden");
+
+  document.getElementById("recGrid").innerHTML = d.recommendations.map((r,i)=>`
+    <div class="rec-card ${i===0?'top-match':''}">
+      ${i===0?'<div class="rec-top-badge">Top Match</div>':""}
+      <div class="rec-rank">Rank #${i+1}</div>
+      <div class="rec-role">${r.role}</div>
+      <div class="rec-bar-w"><div class="rec-bar-f" style="width:${r.match_pct}%"></div></div>
+      <div class="rec-pct">${r.match_pct}% skill match (${r.matched}/${r.total} skills)</div>
+      <div class="rec-sal">${r.avg_salary_formatted}/yr avg</div>
+      <div class="rec-domain">${r.domain}</div>
+    </div>`).join("");
+}
+
+async function runAdvisor() {
+  const role  = document.getElementById("advRole").value;
+  if (!role) { alert("Select a role"); return; }
+  const skills = document.getElementById("advSkills").value.split(",").map(s=>s.trim()).filter(Boolean);
+  const score  = parseInt(document.getElementById("advScore").value);
+  const res = await fetch("/api/resume/analyze", { method:"POST", headers:{"Content-Type":"application/json"}, body: JSON.stringify({role,skills,overall_score:score}) });
+  const d = await res.json();
+
+  document.getElementById("advPlaceholder").style.display = "none";
+  document.getElementById("advResults").classList.remove("hidden");
+
+  // Roadmap
+  document.getElementById("advRoadmap").innerHTML = [
+    {title:"30-Day Plan",key:"30_day",color:"var(--success)"},
+    {title:"60-Day Plan",key:"60_day",color:"var(--warning)"},
+    {title:"90-Day Plan",key:"90_day",color:"var(--brand-light)"},
+  ].map(p=>`
+    <div class="roadmap-card">
+      <div class="roadmap-title" style="color:${p.color}">${p.title}</div>
+      <div class="roadmap-list">
+        ${(d.roadmap[p.key]||[]).map(item=>`<div class="roadmap-item">${item}</div>`).join("")}
+      </div>
+    </div>`).join("");
+
+  // Certs
+  document.getElementById("advCerts").innerHTML = (d.certifications||[]).slice(0,4).map(c=>`
+    <div class="cert-card"><div class="cert-icon">🏅</div>
+    <div><div class="cert-name">${c.name}</div><div class="cert-provider">${c.provider}</div></div></div>`).join("");
+
+  // Interview Qs
+  const iq = d.interview_questions || {};
+  document.getElementById("advInterviewQ").innerHTML = [
+    {label:"Technical Questions",key:"technical",color:"var(--brand-light)"},
+    {label:"HR Questions",key:"hr",color:"var(--success)"},
+    {label:"Role-Specific",key:"role_specific",color:"var(--warning)"},
+  ].map(s=>`
+    <div class="iq-section">
+      <div class="iq-title" style="color:${s.color}">${s.label}</div>
+      <div class="iq-list">${(iq[s.key]||[]).map(q=>`<div class="iq-item">${q}</div>`).join("")}</div>
+    </div>`).join("");
+
+  // Resume tips
+  document.getElementById("advResumeTips").innerHTML = `<div class="iq-list">${(d.resume_improvements||[]).map(t=>`<div class="iq-item">${t}</div>`).join("")}</div>`;
+}
+</script>
+{% endblock %}

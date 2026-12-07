@@ -1,0 +1,162 @@
+{% extends "base.html" %}
+{% block title %}AI Career Assistant{% endblock %}
+{% block content %}
+
+<div class="page-header">
+  <div class="eyebrow">Conversational AI</div>
+  <h1>AI Career Assistant</h1>
+  <p>Ask about salaries, skills, certifications, career transitions & negotiation strategies</p>
+</div>
+
+<div class="chat-layout">
+
+  <!-- Sidebar -->
+  <div class="chat-sidebar">
+    <div class="sidebar-card">
+      <h4 class="sidebar-title">Suggested Questions</h4>
+      <div class="suggested-list">
+        <button class="suggest-btn" onclick="sendSuggest(this)">What are the top in-demand skills in 2025?</button>
+        <button class="suggest-btn" onclick="sendSuggest(this)">How do I negotiate a higher salary?</button>
+        <button class="suggest-btn" onclick="sendSuggest(this)">What does a Data Scientist earn in India?</button>
+        <button class="suggest-btn" onclick="sendSuggest(this)">How does a PhD affect salary?</button>
+        <button class="suggest-btn" onclick="sendSuggest(this)">Best certifications for Machine Learning?</button>
+        <button class="suggest-btn" onclick="sendSuggest(this)">How to become a ML Engineer?</button>
+        <button class="suggest-btn" onclick="sendSuggest(this)">What is salary attrition risk?</button>
+        <button class="suggest-btn" onclick="sendSuggest(this)">Remote work salary trends?</button>
+        <button class="suggest-btn" onclick="sendSuggest(this)">How does location affect my salary?</button>
+        <button class="suggest-btn" onclick="sendSuggest(this)">How to improve my resume ATS score?</button>
+      </div>
+    </div>
+
+    <div class="sidebar-card">
+      <h4 class="sidebar-title">Quick Stats</h4>
+      <div class="quick-stats">
+        <div class="qs-item"><span>Avg DS Salary (US)</span><strong>~$132k</strong></div>
+        <div class="qs-item"><span>Avg DS Salary (IN)</span><strong>~₹18L</strong></div>
+        <div class="qs-item"><span>Top Skill 2025</span><strong>Python / LLMs</strong></div>
+        <div class="qs-item"><span>Fastest Growing</span><strong>AI Engineering</strong></div>
+        <div class="qs-item"><span>Top Location</span><strong>San Francisco</strong></div>
+        <div class="qs-item"><span>Roles Covered</span><strong>300+</strong></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Chat Window -->
+  <div class="chat-main">
+    <div class="chat-header">
+      <div class="chat-avatar" style="background:linear-gradient(135deg,#7C3AED,#4C1D95);font-size:1.1rem">🪐</div>
+      <div>
+        <div class="chat-name">Sphera <span style="font-size:.7rem;font-weight:400;color:var(--text-muted)">by SalarySphere</span></div>
+        <div class="chat-status"><span class="status-dot"></span> Online · Powered by AI</div>
+      </div>
+    </div>
+
+    <div class="chat-messages" id="chatMessages">
+      <div class="msg-row bot">
+        <div class="msg-avatar bot-av">🪐</div>
+        <div class="msg-bubble bot-bubble">
+          <div class="msg-sender">Sphera</div>
+          <p>Hi! I'm <strong>Sphera</strong>, your AI career and compensation advisor. I can answer any question about salaries, skills, career growth, certifications, negotiation strategies, and job market trends — just ask me anything!</p>
+        </div>
+      </div>
+    </div>
+
+    <div class="chat-input-wrap">
+      <input type="text" id="chatInput" class="chat-input"
+        placeholder="Ask about salaries, skills, career growth…"
+        onkeydown="if(event.key==='Enter' && !event.shiftKey){sendChat();event.preventDefault();}">
+      <button class="chat-send" onclick="sendChat()">
+        <span>→</span>
+      </button>
+    </div>
+  </div>
+
+</div>
+
+{% endblock %}
+{% block scripts %}
+<script>
+// Conversation history for multi-turn context (last 8 turns kept)
+let chatHistory = [];
+
+async function sendChat(override) {
+  const input = document.getElementById("chatInput");
+  const text = override || input.value.trim();
+  if (!text) return;
+  input.value = "";
+
+  appendMsg(text, "user");
+  const tid = appendTyping();
+
+  // Add user message to history
+  chatHistory.push({ role: "user", content: text });
+  if (chatHistory.length > 16) chatHistory = chatHistory.slice(-16);
+
+  try {
+    const res = await fetch("/api/chat", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        message: text,
+        history: chatHistory.slice(0, -1)   // send history excluding current msg
+      })
+    });
+    const d = await res.json();
+    removeTyping(tid);
+    appendMsg(d.reply, "bot");
+    // Add assistant reply to history
+    chatHistory.push({ role: "assistant", content: d.reply });
+    if (chatHistory.length > 16) chatHistory = chatHistory.slice(-16);
+  } catch(e) {
+    removeTyping(tid);
+    appendMsg("Sorry, I couldn't connect right now. Please try again.", "bot");
+    chatHistory.pop(); // remove the unanswered user message
+  }
+}
+
+function sendSuggest(btn) { sendChat(btn.textContent.trim()); }
+
+function appendMsg(text, role) {
+  const win = document.getElementById("chatMessages");
+  const div = document.createElement("div");
+  div.className = `msg-row ${role}`;
+  // Convert simple markdown: **bold** and newlines
+  const formatted = text
+    .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')
+    .replace(/\n/g, '<br>');
+  if (role === "bot") {
+    div.innerHTML = `
+      <div class="msg-avatar bot-av">🪐</div>
+      <div class="msg-bubble bot-bubble">
+        <div class="msg-sender">Sphera</div>
+        <p>${formatted}</p>
+      </div>`;
+  } else {
+    div.innerHTML = `
+      <div class="msg-bubble user-bubble"><p>${text}</p></div>
+      <div class="msg-avatar user-av">You</div>`;
+  }
+  win.appendChild(div);
+  win.scrollTop = win.scrollHeight;
+}
+
+function appendTyping() {
+  const win = document.getElementById("chatMessages");
+  const id = "typing_" + Date.now();
+  const div = document.createElement("div");
+  div.className = "msg-row bot"; div.id = id;
+  div.innerHTML = `<div class="msg-avatar bot-av">🪐</div>
+    <div class="msg-bubble bot-bubble">
+      <div class="typing-indicator"><span></span><span></span><span></span></div>
+    </div>`;
+  win.appendChild(div);
+  win.scrollTop = win.scrollHeight;
+  return id;
+}
+
+function removeTyping(id) {
+  const el = document.getElementById(id);
+  if (el) el.remove();
+}
+</script>
+{% endblock %}

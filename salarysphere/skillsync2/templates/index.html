@@ -1,0 +1,99 @@
+{% extends "base.html" %}
+{% block title %}Home{% endblock %}
+{% block content %}
+<div class="page-top">
+
+<!-- HERO -->
+<section class="hero">
+  <div class="hero-grid"></div>
+  <div class="hero-content">
+    <div class="eyebrow">AI-Powered · 300+ Roles · 50+ Countries · Local Currencies</div>
+    <h1 class="hero-title">Know Your<br><em>True Market Worth</em></h1>
+    <p class="hero-sub">SalarySphere analyses 8,000+ data points across roles, locations, and skills to deliver precise salary predictions with explainable AI — in your local currency.</p>
+    <div class="hero-actions">
+      <a href="/predict" class="btn btn-primary btn-lg">Predict My Salary →</a>
+      <a href="/analytics" class="btn btn-ghost btn-lg">View Analytics</a>
+    </div>
+    <div class="hero-stats">
+      <div class="hero-stat"><strong>0.795</strong><span>Model R²</span></div>
+      <div class="hero-stat"><strong>300+</strong><span>Job Roles</span></div>
+      <div class="hero-stat"><strong>50+</strong><span>Countries</span></div>
+      <div class="hero-stat"><strong>40+</strong><span>Currencies</span></div>
+    </div>
+  </div>
+  <div class="hero-visual">
+    <div class="float-card fc-top">
+      <div class="fc-lbl">Predicted Salary</div>
+      <div class="fc-val">₹42,80,000</div>
+      <div class="fc-sub green">↑ 22% above market</div>
+    </div>
+    <div class="float-card fc-mid">
+      <div class="fc-lbl">Skill Coverage</div>
+      <div class="fc-val" style="font-size:1rem">Machine Learning Engineer</div>
+      <div class="fc-bar mt-1"><div class="fc-fill" style="width:72%"></div></div>
+      <div style="font-size:.72rem;color:var(--text-dim);margin-top:.3rem">72% — 3 skills missing</div>
+    </div>
+    <div class="float-card fc-bot">
+      <div class="fc-lbl">5-Year Forecast</div>
+      <div class="fc-val">₹84,50,000</div>
+      <div class="fc-sub purple">+97% growth path</div>
+    </div>
+  </div>
+</section>
+
+<!-- FEATURES -->
+<section class="section">
+  <div class="section-header">
+    <div class="eyebrow">Complete Platform</div>
+    <h2>Everything you need to accelerate your career</h2>
+    <p>From salary prediction to career roadmaps — all powered by machine learning and real market data.</p>
+  </div>
+  <div class="feature-grid stagger">
+    <a href="/predict" class="feat-card">
+      <div class="feat-icon">◈</div>
+      <h3>AI Salary Predictor</h3>
+      <p>Input your role, location, education, and skills. Get a precise salary prediction in your local currency with confidence range and XAI breakdown.</p>
+      <span class="feat-arrow">→</span>
+    </a>
+    <a href="/predict" class="feat-card">
+      <div class="feat-icon">◉</div>
+      <h3>Resume Analyzer</h3>
+      <p>Upload your PDF, DOC, or image resume. Auto-extract skills, education and experience. Get an ATS score and instant improvement suggestions.</p>
+      <span class="feat-arrow">→</span>
+    </a>
+    <a href="/predict" class="feat-card">
+      <div class="feat-icon">◎</div>
+      <h3>Global Location + Currency</h3>
+      <p>Cascading location selector covering continents, countries, states, and cities. Salaries displayed in 40+ local currencies automatically.</p>
+      <span class="feat-arrow">→</span>
+    </a>
+    <a href="/career" class="feat-card">
+      <div class="feat-icon">◇</div>
+      <h3>Skill Gap Analyzer</h3>
+      <p>Compare your skills against target role requirements. See missing skills, estimated salary boost, and certification recommendations.</p>
+      <span class="feat-arrow">→</span>
+    </a>
+    <a href="/career" class="feat-card">
+      <div class="feat-icon">◆</div>
+      <h3>Career Path Roadmap</h3>
+      <p>Visualise your full career progression — from current role to executive level — with salary milestones, timelines, and skill requirements.</p>
+      <span class="feat-arrow">→</span>
+    </a>
+    <a href="/analytics" class="feat-card">
+      <div class="feat-icon">◐</div>
+      <h3>HR Analytics Dashboard</h3>
+      <p>Deep-dive charts covering salary by role, location, education, experience, industry, and company size. All in your chosen currency.</p>
+      <span class="feat-arrow">→</span>
+    </a>
+  </div>
+</section>
+
+<!-- CTA -->
+<section style="padding:4rem 3rem;text-align:center;background:linear-gradient(135deg,var(--brand-faint),transparent);border-top:1px solid var(--border);border-bottom:1px solid var(--border)">
+  <h2 style="font-size:2rem;font-weight:800;letter-spacing:-0.025em;margin-bottom:.75rem">Ready to benchmark your worth?</h2>
+  <p style="color:var(--text-muted);margin-bottom:2rem">Upload your resume or fill your profile — takes under 60 seconds.</p>
+  <a href="/predict" class="btn btn-primary btn-lg">Start Free Analysis →</a>
+</section>
+
+</div>
+{% endblock %}

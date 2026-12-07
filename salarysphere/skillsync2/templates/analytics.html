@@ -1,0 +1,190 @@
+{% extends "base.html" %}
+{% block title %}Analytics Dashboard{% endblock %}
+{% block content %}
+<div class="page-top">
+<div class="page-header">
+  <div class="eyebrow">HR Intelligence · 8,000+ Records</div>
+  <h1>Analytics Dashboard</h1>
+  <p>Interactive salary analytics by role, location, education, experience, and industry</p>
+</div>
+
+<!-- Currency filter -->
+<div style="padding:.75rem 2rem;background:var(--bg-2);border-bottom:1px solid var(--border);display:flex;align-items:center;gap:1rem;flex-wrap:wrap">
+  <span style="font-size:.82rem;color:var(--text-muted)">Display currency:</span>
+  <select id="analyticsCountry" class="form-control" style="width:220px;padding:.4rem .7rem;font-size:.85rem" onchange="loadAnalytics()">
+    <option value="United States">USD — United States</option>
+    <option value="India">INR — India</option>
+    <option value="United Kingdom">GBP — United Kingdom</option>
+    <option value="Germany">EUR — Germany</option>
+    <option value="UAE">AED — UAE</option>
+    <option value="Singapore">SGD — Singapore</option>
+    <option value="Australia">AUD — Australia</option>
+    <option value="Canada">CAD — Canada</option>
+    <option value="Japan">JPY — Japan</option>
+    <option value="Brazil">BRL — Brazil</option>
+  </select>
+  <span id="currencyNote" style="font-size:.78rem;color:var(--brand-light)"></span>
+</div>
+
+<!-- KPIs -->
+<div class="kpi-grid">
+  <div class="kpi-card"><div class="kpi-label">Total Records</div><div class="kpi-val" id="kpiRecords">–</div><div class="kpi-sub">Training dataset</div></div>
+  <div class="kpi-card"><div class="kpi-label">Average Salary</div><div class="kpi-val" id="kpiAvg">–</div><div class="kpi-sub" id="kpiAvgSub">–</div></div>
+  <div class="kpi-card"><div class="kpi-label">Median Salary</div><div class="kpi-val" id="kpiMed">–</div><div class="kpi-sub">50th percentile</div></div>
+  <div class="kpi-card"><div class="kpi-label">Highest Salary</div><div class="kpi-val" id="kpiMax">–</div><div class="kpi-sub">Top earner</div></div>
+  <div class="kpi-card"><div class="kpi-label">Unique Roles</div><div class="kpi-val" id="kpiRoles">–</div><div class="kpi-sub">Job categories</div></div>
+</div>
+
+<div class="analytics-wrap">
+
+  <!-- Row 1: Role chart + Distribution -->
+  <div class="charts-row">
+    <div class="chart-card wide">
+      <h4>Average Salary by Job Role (Top 12)</h4>
+      <canvas id="roleChart" height="160"></canvas>
+    </div>
+    <div class="chart-card">
+      <h4>Salary Distribution</h4>
+      <canvas id="distChart" height="200"></canvas>
+    </div>
+  </div>
+
+  <!-- Row 2: Education + Experience -->
+  <div class="charts-row">
+    <div class="chart-card">
+      <h4>Education Level Impact on Salary</h4>
+      <canvas id="eduChart" height="200"></canvas>
+    </div>
+    <div class="chart-card">
+      <h4>Experience vs Salary</h4>
+      <canvas id="expChart" height="200"></canvas>
+    </div>
+    <div class="chart-card">
+      <h4>Industry Comparison</h4>
+      <canvas id="indChart" height="200"></canvas>
+    </div>
+  </div>
+
+  <!-- Row 3: Domain + Company Size + Scatter -->
+  <div class="charts-row">
+    <div class="chart-card">
+      <h4>Salary by Domain / Field</h4>
+      <canvas id="domainChart" height="200"></canvas>
+    </div>
+    <div class="chart-card">
+      <h4>Company Size Impact</h4>
+      <canvas id="sizeChart" height="200"></canvas>
+    </div>
+  </div>
+
+  <!-- Row 4: Scatter -->
+  <div class="charts-row">
+    <div class="chart-card" style="flex:1">
+      <h4>Experience vs Salary Scatter (400 sample) — colour by domain</h4>
+      <canvas id="scatterChart" height="80"></canvas>
+    </div>
+  </div>
+
+</div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+const PALETTE = ["#7C3AED","#8B5CF6","#A78BFA","#6D28D9","#5B21B6","#C4B5FD","#4C1D95","#DDD6FE","#059669","#10B981","#D97706","#F59E0B"];
+const CHARTS  = {};
+
+async function loadAnalytics() {
+  const country = document.getElementById("analyticsCountry").value;
+  const res  = await fetch(`/api/analytics?country=${encodeURIComponent(country)}`);
+  const d    = await res.json();
+  const sym  = d.symbol || "$";
+  const code = d.code  || "USD";
+
+  document.getElementById("currencyNote").textContent = `Showing salaries in ${code} (${sym})`;
+  document.getElementById("kpiRecords").textContent = d.kpis.total_records.toLocaleString();
+  document.getElementById("kpiAvg").textContent     = d.kpis.avg_salary;
+  document.getElementById("kpiAvgSub").textContent  = `in ${code}`;
+  document.getElementById("kpiMed").textContent     = d.kpis.median_salary;
+  document.getElementById("kpiMax").textContent     = d.kpis.max_salary;
+  document.getElementById("kpiRoles").textContent   = d.kpis.total_roles;
+
+  const opts = (axis="y") => ({
+    indexAxis: axis,
+    plugins: { legend: { display: false } },
+    scales: { x: { ticks: { callback: v => sym+Math.round(v/1000)+"k" } } }
+  });
+  const optsV = {
+    plugins: { legend: { display: false } },
+    scales: { y: { ticks: { callback: v => sym+Math.round(v/1000)+"k" } } }
+  };
+
+  function mk(id, type, labels, data, colors, options) {
+    if (CHARTS[id]) CHARTS[id].destroy();
+    CHARTS[id] = new Chart(document.getElementById(id), {
+      type, data: { labels, datasets:[{ data, backgroundColor: colors, borderRadius: 5, borderColor: Array.isArray(colors)?undefined:"#7C3AED", fill: type==="line"?true:undefined, tension: 0.4, pointRadius: type==="scatter"?4:undefined }] },
+      options
+    });
+  }
+
+  // Role chart (horizontal bar)
+  mk("roleChart", "bar",
+    d.role_stats.map(r=>r.role.length>22?r.role.slice(0,22)+"…":r.role),
+    d.role_stats.map(r=>r.avg_local),
+    PALETTE, opts("y"));
+
+  // Distribution
+  mk("distChart","bar", d.distribution.map(x=>x.range), d.distribution.map(x=>x.count),
+    "#7C3AED", { plugins:{legend:{display:false}}, scales:{x:{ticks:{maxRotation:45,font:{size:9}}}} });
+
+  // Education
+  const eduOrder = ["PhD","Master's","Bachelor's","Associate's","Bootcamp/Self-Taught"];
+  const eduSorted = eduOrder.map(e => d.edu_stats.find(x=>x.education===e)||{education:e,avg_local:0});
+  mk("eduChart","bar", eduSorted.map(x=>x.education), eduSorted.map(x=>x.avg_local), PALETTE.slice(0,5), optsV);
+
+  // Experience
+  mk("expChart","bar", d.exp_stats.map(x=>x.exp_bucket), d.exp_stats.map(x=>x.avg_local), "#6D28D9", optsV);
+
+  // Industry (doughnut)
+  if (CHARTS["indChart"]) CHARTS["indChart"].destroy();
+  CHARTS["indChart"] = new Chart(document.getElementById("indChart"), {
+    type: "doughnut",
+    data: { labels: d.ind_stats.map(x=>x.industry), datasets:[{ data: d.ind_stats.map(x=>x.avg_local), backgroundColor: PALETTE }] },
+    options: { plugins:{ legend:{ position:"bottom", labels:{ font:{size:10} } } } }
+  });
+
+  // Domain (horizontal)
+  mk("domainChart","bar",
+    d.domain_stats.map(x=>x.domain.length>18?x.domain.slice(0,18)+"…":x.domain),
+    d.domain_stats.map(x=>x.avg_local),
+    PALETTE, opts("y"));
+
+  // Company size
+  const sizeOrder = ["Startup (<50)","Small (50-200)","Mid (200-1000)","Large (1000-5000)","Enterprise (5000+)"];
+  const sizeSorted = sizeOrder.map(s => d.size_stats.find(x=>x.company_size===s)||{company_size:s,avg_local:0});
+  mk("sizeChart","bar", sizeSorted.map(x=>x.company_size), sizeSorted.map(x=>x.avg_local), PALETTE.slice(2,7), optsV);
+
+  // Scatter
+  const DOMAIN_COLORS = {"Data Science & AI":"#7C3AED","Software Engineering":"#059669","Cloud & DevOps":"#3B82F6","Finance & Accounting":"#F59E0B","Cybersecurity":"#EF4444","Design & UX":"#EC4899"};
+  const scatterDatasets = {};
+  d.scatter.forEach(r => {
+    const dom = r.domain || "Other";
+    if (!scatterDatasets[dom]) scatterDatasets[dom] = { label: dom, data:[], backgroundColor: DOMAIN_COLORS[dom]||"#A78BFA", pointRadius:4 };
+    scatterDatasets[dom].data.push({ x: r.experience, y: r.salary_local });
+  });
+  if (CHARTS["scatterChart"]) CHARTS["scatterChart"].destroy();
+  CHARTS["scatterChart"] = new Chart(document.getElementById("scatterChart"), {
+    type: "scatter",
+    data: { datasets: Object.values(scatterDatasets).slice(0,6) },
+    options: {
+      plugins: { legend:{ position:"bottom", labels:{font:{size:10}} } },
+      scales: {
+        x: { title:{ display:true, text:"Years of Experience" } },
+        y: { ticks:{ callback: v=>sym+Math.round(v/1000)+"k" } }
+      }
+    }
+  });
+}
+
+loadAnalytics();
+</script>
+{% endblock %}
